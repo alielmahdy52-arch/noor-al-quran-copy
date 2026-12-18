@@ -1,0 +1,446 @@
+
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#090909">
+<title>Lumière Islamique</title>
+
+<style>
+*{box-sizing:border-box}
+
+body{
+ margin:0;
+ padding:20px 18px 120px;
+ background:#090909;
+ color:#f5f5f5;
+ font-family:Arial,sans-serif;
+}
+
+.gold{color:#C0C0C0}
+
+header{
+ display:flex;
+ justify-content:space-between;
+ align-items:center;
+ font-size:15px;
+ color:#E5E7EB;
+}
+
+.top-buttons{display:flex;gap:10px}
+
+.circle-btn{
+ width:42px;height:42px;
+ border-radius:50%;
+ background:#171717;
+ border:1px solid #555;
+ color:#C0C0C0;
+ font-size:20px;
+}
+
+.greeting{
+ font-size:27px;
+ margin:30px 0 8px;
+ color:#E5E7EB;
+}
+
+.location{
+ color:#999;
+ font-size:13px;
+ margin-bottom:25px;
+}
+
+.next-prayer{
+ background:linear-gradient(145deg,#202020,#101010);
+ border:1px solid #555;
+ border-radius:28px;
+ text-align:center;
+ padding:25px 15px;
+ margin-bottom:25px;
+}
+
+.small-title{
+ color:#C0C0C0;
+ font-size:12px;
+ letter-spacing:2px;
+}
+
+.prayer-name{
+ font-size:35px;
+ margin-top:15px;
+ color:#E5E7EB;
+}
+
+.arabic{
+ font-size:25px;
+ color:#C0C0C0;
+ margin:8px;
+}
+
+.countdown{
+ color:#aaa;
+ margin-top:12px;
+}
+
+.countdown b{
+ color:#fff;
+ font-size:22px;
+}
+
+.prayer-times{
+ display:grid;
+ grid-template-columns:repeat(5,1fr);
+ gap:5px;
+ text-align:center;
+ margin:25px 0;
+}
+
+.prayer-item{
+ color:#999;
+ font-size:11px;
+ padding:10px 2px;
+ border-radius:15px;
+ background:#151515;
+}
+
+.prayer-item strong{
+ display:block;
+ color:#E5E7EB;
+ font-size:12px;
+ margin:7px 0;
+}
+
+.prayer-item.active{
+ border:1px solid #C0C0C0;
+}
+
+.prayer-dot{
+ width:5px;height:5px;
+ border-radius:50%;
+ background:#999;
+ margin:auto;
+}
+
+.stats{
+ display:flex;
+ background:#151515;
+ border:1px solid #444;
+ border-radius:25px;
+ padding:23px 10px;
+ margin:35px 0;
+}
+
+.stat{
+ flex:1;
+ text-align:center;
+ color:#C0C0C0;
+ font-size:14px;
+}
+
+.stat b{
+ font-size:27px;
+ font-weight:normal;
+ color:white;
+}
+
+.stat:first-child{
+ border-right:1px solid #444;
+}
+
+.menu{
+ display:grid;
+ grid-template-columns:repeat(5,1fr);
+ gap:12px;
+ text-align:center;
+}
+
+.menu-item{
+ color:#C0C0C0;
+ font-size:13px;
+ cursor:pointer;
+}
+
+.menu-icon{
+ height:65px;
+ width:65px;
+ max-width:100%;
+ margin:auto auto 10px;
+ border-radius:22px;
+ background:#151515;
+ border:1px solid #444;
+ display:flex;
+ align-items:center;
+ justify-content:center;
+ color:#C0C0C0;
+ font-size:26px;
+}
+
+.bottom-nav{
+ position:fixed;
+ bottom:10px;
+ left:4%;
+ width:92%;
+ height:90px;
+ border-radius:28px;
+ background:#111111ee;
+ border:1px solid #444;
+ display:flex;
+ align-items:center;
+ justify-content:space-around;
+ z-index:5;
+}
+
+.nav-item{
+ color:#999;
+ text-align:center;
+ font-size:12px;
+ cursor:pointer;
+}
+
+.nav-item span{
+ display:block;
+ font-size:24px;
+ margin-bottom:7px;
+}
+
+.nav-item.active{color:#E5E7EB}
+
+.center-button{
+ width:70px;
+ height:70px;
+ border-radius:25px;
+ background:#C0C0C0;
+ color:#111;
+ border:0;
+ font-size:32px;
+ margin-top:-25px;
+ box-shadow:0 0 25px #777;
+}
+
+button{cursor:pointer}
+
+@media(max-width:380px){
+ body{padding-left:12px;padding-right:12px}
+ .menu{gap:7px}
+ .menu-icon{width:55px;height:55px}
+ .menu-item{font-size:11px}
+}
+</style>
+  <link rel="stylesheet" href="theme.css">
+<link rel="manifest" href="manifest.json">
+</head>
+
+<body>
+
+<header>
+ <div>Lumière Islamique · <span class="gold">السلام عليكم</span></div>
+ <div class="top-buttons">
+  <button class="circle-btn" onclick="location.href='parametres.html'">☷</button>
+  <button class="circle-btn" onclick="location.href='profile.html'">☾</button>
+ </div>
+</header>
+
+<h1 class="greeting">Assalamu alaykum</h1>
+<div class="location">♧ Ta position · horaires locaux</div>
+
+<section class="next-prayer">
+ <div class="small-title">PROCHAINE PRIÈRE</div>
+ <div class="prayer-name">Fajr</div>
+ <div class="arabic">الفجر</div>
+ <div class="countdown">dans <b id="timer">08:05:39</b></div>
+</section>
+
+<section class="prayer-times">
+ <div class="prayer-item active">
+  <div class="prayer-dot"></div>
+  <strong>Fajr</strong>06:05
+ </div>
+ <div class="prayer-item">
+  <div class="prayer-dot"></div>
+  <strong>Dhuhr</strong>12:59
+ </div>
+ <div class="prayer-item">
+  <div class="prayer-dot"></div>
+  <strong>Asr</strong>16:13
+ </div>
+ <div class="prayer-item">
+  <div class="prayer-dot"></div>
+  <strong>Maghrib</strong>18:37
+ </div>
+ <div class="prayer-item">
+  <div class="prayer-dot"></div>
+  <strong>Isha</strong>19:49
+ </div>
+</section>
+
+<section class="stats">
+ <div class="stat" onclick="location.href='apprendre-priere.html'" style="cursor:pointer">
+  <span class="gold">☪</span>
+  <b>Apprendre</b>
+  <div>la prière</div>
+ </div>
+ <div class="stat" onclick="location.href='apprendre-coran.html'" style="cursor:pointer">
+  <span class="gold">📖</span>
+  <b>Apprendre à lire</b>
+  <div>le Coran</div>
+ </div>
+</section>
+
+<section class="menu">
+ <div class="menu-item" onclick="openMenu('Prières')">
+  <div class="menu-icon">◷</div>Prières
+ </div>
+ <div class="menu-item" onclick="openMenu('Coran')">
+  <div class="menu-icon">♧</div>Coran
+ </div>
+ <div class="menu-item" onclick="openMenu('Dhikr')">
+  <div class="menu-icon">☾</div>Dhikr
+ </div>
+ <div class="menu-item" onclick="openMenu('Sunna')">
+  <div class="menu-icon">☷</div>Sunna
+ </div>
+ <div class="menu-item" onclick="openMenu('Calendrier')">
+  <div class="menu-icon">▦</div>Calendrier
+ </div>
+ <div class="menu-item" onclick="openMenu('Qibla')">
+  <div class="menu-icon">🧭</div>Qibla
+ </div>
+</section>
+
+<nav class="bottom-nav">
+ <div class="nav-item active" onclick="openMenu('Accueil')">
+  <span>⌂</span>Accueil
+ </div>
+ <div class="nav-item" onclick="openMenu('Progrès')">
+  <span>▥</span>Progrès
+ </div>
+ <button class="center-button" onclick="openMenu('Menu')">▦</button>
+ <div class="nav-item" onclick="openMenu('Dhikr')">
+  <span>◯</span>Dhikr
+ </div>
+ <div class="nav-item" onclick="location.href='profile.html'">
+  <span>☾</span>Profil
+ </div>
+</nav>
+
+<script>
+function openMenu(name){
+ const pages = {
+  "Accueil": "index.html",
+  "Coran": "coran.html",
+  "Prières": "prieres.html",
+  "Dhikr": "dhikr.html",
+  "Sunna": "sunna.html",
+  "Calendrier": "calendrier.html",
+  "Qibla": "qibla.html",
+  "Progrès": "progres.html",
+  "Profil": "profile.html"
+ };
+
+ if(pages[name]){
+  location.href = pages[name];
+ }else{
+  alert(name+" : cette rubrique sera ajoutée prochainement.");
+ }
+}
+
+
+async function actualiserProchainePriere(){
+ const nom=document.querySelector(".prayer-name");
+ const arabe=document.querySelector(".arabic");
+ const compte=document.getElementById("timer");
+ const villeTexte=document.querySelector(".location");
+ const elements=["Fajr","Dhuhr","Asr","Maghrib","Isha"];
+ const arabes=["الفجر","الظهر","العصر","المغرب","العشاء"];
+
+ try{
+  const ville=JSON.parse(localStorage.getItem("noorVillePriere")||"null");
+  if(!ville || !ville.latitude || !ville.longitude){
+   nom.textContent="Ville non choisie";
+   arabe.textContent="اختر مدينتك";
+   compte.textContent="Choisir une ville";
+   villeTexte.textContent="Choisis ta ville dans la rubrique Prières.";
+   return;
+  }
+
+  const maintenant=new Date();
+  const date=String(maintenant.getDate()).padStart(2,"0")+"-"+
+   String(maintenant.getMonth()+1).padStart(2,"0")+"-"+
+   maintenant.getFullYear();
+
+  const url="https://api.aladhan.com/v1/timings/"+date+
+   "?latitude="+encodeURIComponent(ville.latitude)+
+   "&longitude="+encodeURIComponent(ville.longitude)+
+   "&method=3";
+
+  const reponse=await fetch(url);
+  if(!reponse.ok) throw new Error("Réseau indisponible");
+  const resultat=await reponse.json();
+  if(resultat.code!==200) throw new Error("Horaires indisponibles");
+
+  const horaires=resultat.data.timings;
+  const heures=elements.map(n=>{
+   const valeur=horaires[n].split(" ")[0];
+   const [h,m]=valeur.split(":").map(Number);
+   return h*60+m;
+  });
+
+  function actualiser(){
+   const maintenant=new Date();
+   const minutes=maintenant.getHours()*60+maintenant.getMinutes();
+   let index=heures.findIndex(h=>h>minutes);
+   let demain=false;
+   if(index===-1){index=0;demain=true;}
+
+   nom.textContent=elements[index];
+   arabe.textContent=arabes[index];
+   const blocs=document.querySelectorAll(".prayer-item");
+   blocs.forEach((bloc,i)=>{
+    bloc.classList.toggle("active",i===index);
+    const strong=bloc.querySelector("strong");
+    if(strong) bloc.innerHTML='<div class="prayer-dot"></div><strong>'+elements[i]+'</strong>'+horaires[elements[i]].split(" ")[0];
+   });
+
+   const cible=new Date(maintenant);
+   cible.setHours(Math.floor(heures[index]/60),heures[index]%60,0,0);
+   if(demain || cible<=maintenant) cible.setDate(cible.getDate()+1);
+
+   let secondes=Math.max(0,Math.floor((cible-maintenant)/1000));
+   const h=String(Math.floor(secondes/3600)).padStart(2,"0");
+   const m=String(Math.floor(secondes%3600/60)).padStart(2,"0");
+   const sec=String(secondes%60).padStart(2,"0");
+   compte.textContent=h+":"+m+":"+sec;
+  }
+
+  villeTexte.textContent="♧ "+ville.name+(ville.country?", "+ville.country:"")+" · horaires locaux";
+  actualiser();
+  if(window.noorTimerPriere) clearInterval(window.noorTimerPriere);
+  window.noorTimerPriere=setInterval(actualiser,1000);
+
+ }catch(e){
+  nom.textContent="Horaires indisponibles";
+  arabe.textContent="تعذر تحميل المواقيت";
+  compte.textContent="Vérifie ta connexion";
+  console.error(e);
+ }
+}
+
+actualiserProchainePriere();
+
+</script>
+
+  <script src="theme.js"></script>
+
+<script>
+if ("serviceWorker" in navigator) {
+  window.addEventListener("load", () => {
+    navigator.serviceWorker.register("sw.js")
+      .then(() => console.log("Service Worker active"))
+      .catch(err => console.error("Erreur Service Worker :", err));
+  });
+}
+</script>
+</body>
+</html>
+
