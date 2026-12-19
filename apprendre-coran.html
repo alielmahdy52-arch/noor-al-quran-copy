@@ -101,6 +101,77 @@ p{line-height:1.6;color:#ccc}
 </div>
 
 
+
+<div class="card" id="zoneQuiz">
+<h2>🎯 Entraînement et Quiz</h2>
+<p>Choisis ton niveau pour tester tes connaissances.</p>
+<div class="boutons-quiz">
+<button type="button" onclick="demarrerQuiz('facile')">🟢 Facile</button>
+<button type="button" onclick="demarrerQuiz('difficile')">🔴 Difficile</button>
+<button type="button" onclick="demarrerQuiz('nouveau')">🆕 Nouveau</button>
+<button type="button" onclick="demarrerQuiz('quiz')">🎯 Quiz</button>
+</div>
+<div id="questionQuiz"></div>
+<div id="reponsesQuiz"></div>
+<p id="resultatQuiz"></p>
+</div>
+<style>
+.boutons-quiz{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.boutons-quiz button,#reponsesQuiz button{
+padding:12px;border-radius:10px;border:1px solid #e7bd70;
+background:#252525;color:#e7bd70;font-size:15px
+}
+#questionQuiz{font-size:20px;margin-top:18px}
+#reponsesQuiz{display:grid;gap:9px;margin-top:12px}
+</style>
+<script>
+const questionsQuiz=[
+{q:"Quelle lettre se prononce Ba ?",r:["ب","ت","ث"],c:0,n:"La lettre ب est Ba."},
+{q:"Quelle voyelle donne le son I ?",r:["Fatha","Kasra","Damma"],c:1,n:"La Kasra donne le son I."},
+{q:"Quelle lettre se prononce Mim ?",r:["ن","م","ل"],c:1,n:"La lettre م est Mim."},
+{q:"Que signifie le Soukoun ?",r:["Une voyelle","Une absence de voyelle courte","Une lettre doublée"],c:1,n:"Le Soukoun indique l'absence de voyelle courte."},
+{q:"Quelle voyelle donne le son OU ?",r:["Damma","Kasra","Fatha"],c:0,n:"La Damma donne le son OU."},
+{q:"Que signifie la Shadda ?",r:["Une lettre doublée","Une voyelle longue","Une pause"],c:0,n:"La Shadda indique le doublement de la consonne."},
+{q:"Quelle lettre se prononce Qaf ?",r:["ف","ق","ك"],c:1,n:"La lettre ق est Qaf."},
+{q:"Combien y a-t-il de lettres dans l'alphabet arabe ?",r:["26","28","30"],c:1,n:"L'alphabet arabe comporte 28 lettres."}
+];
+let questionsActuelles=[],positionQuiz=0,scoreQuiz=0;
+function demarrerQuiz(niveau){
+ let liste=questionsQuiz.filter((q,i)=>niveau==="facile"?i<4:niveau==="difficile"?i>=4: true);
+ questionsActuelles=liste.sort(()=>Math.random()-.5);
+ positionQuiz=0;scoreQuiz=0;
+ document.getElementById("resultatQuiz").textContent="";
+ afficherQuestionQuiz();
+}
+function afficherQuestionQuiz(){
+ const zone=document.getElementById("questionQuiz");
+ const reponses=document.getElementById("reponsesQuiz");
+ reponses.innerHTML="";
+ if(positionQuiz>=questionsActuelles.length){
+ zone.textContent="Quiz terminé !";
+ document.getElementById("resultatQuiz").textContent="Ton score : "+scoreQuiz+"/"+questionsActuelles.length;
+ return;
+ }
+ const q=questionsActuelles[positionQuiz];
+ zone.textContent=(positionQuiz+1)+"/"+questionsActuelles.length+" — "+q.q;
+ q.r.forEach((rep,i)=>{
+  const b=document.createElement("button");
+  b.textContent=rep;
+  b.onclick=()=>{
+   if(b.disabled)return;
+   [...reponses.children].forEach(x=>x.disabled=true);
+   if(i===q.c)scoreQuiz++;
+   document.getElementById("resultatQuiz").textContent=(i===q.c?"✅ Bonne réponse. ":"❌ Pas tout à fait. ")+q.n;
+   const suite=document.createElement("button");
+   suite.textContent="Question suivante →";
+   suite.onclick=()=>{positionQuiz++;afficherQuestionQuiz()};
+   reponses.appendChild(suite);
+  };
+  reponses.appendChild(b);
+ });
+}
+</script>
+
 <style>
 .bouton-audio{
  display:block;margin:8px auto 2px;padding:8px 14px;
@@ -130,6 +201,18 @@ document.querySelectorAll(".arabe, .exemple").forEach(element => {
  element.insertAdjacentElement("afterend", bouton);
 });
 </script>
-\n  <script src="theme.js"></script>
+\n  
+<div class="card" id="zoneQuiz150">
+ <h2>📚 Quiz de 150 questions</h2>
+ <p>Teste tes connaissances de lecture arabe et du Coran.</p>
+ <button type="button" onclick="demarrerQuiz150()">Commencer le quiz de 150 questions</button>
+ <p id="progressionQuiz150"></p>
+ <div id="questionQuiz150"></div>
+ <div id="reponsesQuiz150"></div>
+ <p id="resultatQuiz150"></p>
+</div>
+<script src="quiz-150.js"></script>
+
+<script src="theme.js"></script>
 </body>
 </html>

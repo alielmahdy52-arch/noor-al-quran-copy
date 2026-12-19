@@ -136,6 +136,8 @@ audio{width:100%;margin-top:10px}
 <option value="ur">Ourdou</option>
 </select>
 <button id="afficher">Afficher la sourate</button>
+<button type="button" id="telechargerSourate">⬇️ Télécharger cette sourate</button>
+<p class="info" id="etatTelechargement"></p>
 </div>
 
 <div id="contenu"></div>
@@ -384,6 +386,84 @@ async function preparerAudio(){
  }
 }
 
+
+// Stockage local des traductions du Coran
+function ouvrirBaseCoran(){
+ return new Promise((resolve,reject)=>{
+  const demande=indexedDB.open("noorAlQuranDB",1);
+  demande.onupgradeneeded=()=>{
+   const db=demande.result;
+   if(!db.objectStoreNames.contains("traductions")){
+    db.createObjectStore("traductions",{keyPath:"id"});
+   }
+  };
+  demande.onsuccess=()=>resolve(demande.result);
+  demande.onerror=()=>reject(demande.error);
+ });
+}
+
+async function lireSourateEnCache(langue,numero){
+ try{
+  const db=await ouvrirBaseCoran();
+  return await new Promise((resolve,reject)=>{
+   const tx=db.transaction("traductions","readonly");
+   const demande=tx.objectStore("traductions").get(langue+"-"+numero);
+   demande.onsuccess=()=>resolve(demande.result||null);
+   demande.onerror=()=>reject(demande.error);
+  });
+ }catch(e){
+  console.warn("Lecture hors ligne indisponible :",e);
+  return null;
+ }
+}
+
+async function enregistrerSourateEnCache(langue,numero,versets,phonVersets){
+ try{
+  const db=await ouvrirBaseCoran();
+  await new Promise((resolve,reject)=>{
+   const tx=db.transaction("traductions","readwrite");
+   tx.objectStore("traductions").put({
+    id:langue+"-"+numero,
+    langue,
+    numero,
+    versets,
+    phonVersets:phonVersets||[]
+   });
+   tx.oncomplete=resolve;
+   tx.onerror=()=>reject(tx.error);
+  });
+  db.close();
+ }catch(e){
+  console.warn("Enregistrement hors ligne impossible :",e);
+ }
+}
+
+
+// Gestion des versets favoris
+function lireFavoris(){
+ try{
+  return JSON.parse(localStorage.getItem("noorFavorisCoran")||"[]");
+ }catch(e){
+  return [];
+ }
+}
+
+function basculerFavori(favori){
+ const favoris=lireFavoris();
+ const index=favoris.findIndex(x=>
+  x.sourate===favori.sourate && x.verset===favori.verset
+ );
+
+ if(index>=0){
+  favoris.splice(index,1);
+ }else{
+  favoris.push(favori);
+ }
+
+ localStorage.setItem("noorFavorisCoran",JSON.stringify(favoris));
+ return index<0;
+}
+
 async function chargerSourate(){
  const numero=Number(select.value);
  const langue=document.getElementById("langue").value;
@@ -391,44 +471,66 @@ async function chargerSourate(){
  contenu.innerHTML="<p>Chargement de la sourate...</p>";
 
  try{
-  const listeResponse=await fetch(
-   "https://quranenc.com/api/v1/translations/list/"+langue+"?localization=fr"
-  );
-  if(!listeResponse.ok)throw new Error("Liste de traductions indisponible.");
-  const listeData=await listeResponse.json();
-  const traductions=listeData.translations||[];
-  if(!traductions.length)throw new Error("Aucune traduction disponible.");
-
-  const traduction=traductions.find(x=>
-   (x.key||"").includes("simple") || (x.key||"").includes("sahih")
-  )||traductions[0];
-
-  const response=await fetch(
-   "https://quranenc.com/api/v1/translation/sura/"+
-   encodeURIComponent(traduction.key)+"/"+numero
-  );
-  if(!response.ok)throw new Error("Sourate introuvable.");
-  const data=await response.json();
-  const versets=data.result||[];
-  if(!versets.length)throw new Error("Aucun verset reçu.");
-
+  let versets=[];
   let phonVersets=[];
-  try{
-   const phonResponse=await fetch(
-    "https://api.alquran.cloud/v1/surah/"+numero+"/en.transliteration"
+  let sourceHorsLigne=false;
+
+  const cache=await lireSourateEnCache(langue,numero);
+
+  if(cache && cache.versets && cache.versets.length){
+   versets=cache.versets;
+   phonVersets=cache.phonVersets||[];
+   sourceHorsLigne=true;
+  }else{
+   const listeResponse=await fetch(
+    "https://quranenc.com/api/v1/translations/list/"+langue+"?localization=fr"
    );
-   if(phonResponse.ok){
-    const phonData=await phonResponse.json();
-    phonVersets=phonData.data?.ayahs||[];
+   if(!listeResponse.ok)throw new Error("Liste de traductions indisponible.");
+
+   const listeData=await listeResponse.json();
+   const traductions=listeData.translations||[];
+   if(!traductions.length)throw new Error("Aucune traduction disponible.");
+
+   const traduction=traductions.find(x=>
+    (x.key||"").includes("simple") || (x.key||"").includes("sahih")
+   )||traductions[0];
+
+   const response=await fetch(
+    "https://quranenc.com/api/v1/translation/sura/"+
+    encodeURIComponent(traduction.key)+"/"+numero
+   );
+   if(!response.ok)throw new Error("Sourate introuvable.");
+
+   const data=await response.json();
+   versets=data.result||[];
+   if(!versets.length)throw new Error("Aucun verset reçu.");
+
+   try{
+    const phonResponse=await fetch(
+     "https://api.alquran.cloud/v1/surah/"+numero+"/en.transliteration"
+    );
+    if(phonResponse.ok){
+     const phonData=await phonResponse.json();
+     phonVersets=phonData.data?.ayahs||[];
+    }
+   }catch(e){
+    console.warn("Phonétique indisponible :",e);
    }
-  }catch(e){
-   console.warn("Phonétique indisponible :",e);
+
+   await enregistrerSourateEnCache(langue,numero,versets,phonVersets);
   }
 
   contenu.innerHTML="";
   const titre=document.createElement("h2");
-  titre.textContent=(numero)+". "+sourates[numero-1];
+  titre.textContent=numero+". "+sourates[numero-1];
   contenu.appendChild(titre);
+
+  if(sourceHorsLigne){
+   const info=document.createElement("p");
+   info.className="info";
+   info.textContent="Sourate chargée depuis le stockage hors ligne.";
+   contenu.appendChild(info);
+  }
 
   versets.forEach((v,i)=>{
    const bloc=document.createElement("div");
@@ -447,6 +549,28 @@ async function chargerSourate(){
    n.textContent="Verset "+v.aya;
    const commandes=document.createElement("div");
    commandes.className="commandes-repetition";
+
+   const boutonFavori=document.createElement("button");
+   boutonFavori.type="button";
+   const sourateFavori=numero;
+   const numeroVerset=Number(v.aya);
+   const favoriExiste=()=>{
+    return lireFavoris().some(x=>
+     x.sourate===sourateFavori && x.verset===numeroVerset
+    );
+   };
+   boutonFavori.textContent=favoriExiste()?"⭐ Retirer des favoris":"☆ Ajouter aux favoris";
+   boutonFavori.addEventListener("click",()=>{
+    const ajoute=basculerFavori({
+     sourate:sourateFavori,
+     nom:sourates[sourateFavori-1],
+     verset:numeroVerset,
+     arabe:v.arabic_text||"",
+     traduction:v.translation||"",
+     langue:langue
+    });
+    boutonFavori.textContent=ajoute?"⭐ Retirer des favoris":"☆ Ajouter aux favoris";
+   });
 
    const repetitions=document.createElement("select");
    [2,3,5,10].forEach(nombre=>{
@@ -518,36 +642,29 @@ async function chargerSourate(){
     }
    });
 
-   commandes.append(repetitions,boutonRepeter);
+   commandes.append(boutonFavori,repetitions,boutonRepeter);
    bloc.append(ar,ph,tr,n,commandes);
    contenu.appendChild(bloc);
   });
 
-  const historique = JSON.parse(
-   localStorage.getItem("noorHistoriqueLectures") || "[]"
+  const historique=JSON.parse(
+   localStorage.getItem("noorHistoriqueLectures")||"[]"
   );
-  const dateLecture = new Date().toLocaleDateString("fr-CA");
-  const nomSourate = numero + " - " + sourates[numero-1];
+  const dateLecture=new Date().toLocaleDateString("fr-CA");
+  const nomSourate=numero+" - "+sourates[numero-1];
 
-  if(!historique.some(x =>
-   x.sourate === nomSourate && x.date === dateLecture
+  if(!historique.some(x=>
+   x.sourate===nomSourate && x.date===dateLecture
   )){
-   historique.push({
-    sourate: nomSourate,
-    date: dateLecture
-   });
-   localStorage.setItem(
-    "noorHistoriqueLectures",
-    JSON.stringify(historique)
-   );
+   historique.push({sourate:nomSourate,date:dateLecture});
+   localStorage.setItem("noorHistoriqueLectures",JSON.stringify(historique));
   }
 
  }catch(e){
-  contenu.innerHTML="<p class='info'>Erreur : "+e.message+
-  " Essaie une autre langue ou vérifie Internet.</p>";
+  contenu.innerHTML="<p class='info'>Traduction indisponible. Connecte-toi à Internet pour télécharger cette sourate une première fois.</p>";
+  console.error(e);
  }
 }
-
 
 audio.addEventListener("ended", async () => {
  const numero = Number(select.value);
@@ -667,6 +784,28 @@ document.getElementById("suivantAudio").addEventListener("click",async()=>{
 
 select.addEventListener("change",preparerAudio);
 document.getElementById("afficher").addEventListener("click",chargerSourate);
+
+document.getElementById("telechargerSourate").addEventListener("click",async()=>{
+ const etat=document.getElementById("etatTelechargement");
+ const numero=Number(select.value);
+ const langue=document.getElementById("langue").value;
+ etat.textContent="Vérification du téléchargement...";
+
+ const cache=await lireSourateEnCache(langue,numero);
+ if(cache && cache.versets && cache.versets.length){
+  etat.textContent="✅ Cette sourate est déjà enregistrée pour une lecture hors ligne.";
+  return;
+ }
+
+ etat.textContent="Téléchargement en cours...";
+ await chargerSourate();
+
+ const resultat=await lireSourateEnCache(langue,numero);
+ etat.textContent=resultat && resultat.versets?.length
+  ?"✅ Sourate enregistrée pour une lecture hors ligne."
+  :"❌ Téléchargement impossible. Vérifie ta connexion Internet.";
+});
+
 document.getElementById("langue").addEventListener("change",chargerSourate);
 
 audio.addEventListener("error",()=>{
