@@ -387,57 +387,75 @@ async function preparerAudio(){
 }
 
 
+
 // Stockage local des traductions du Coran
 function ouvrirBaseCoran(){
  return new Promise((resolve,reject)=>{
   const demande=indexedDB.open("noorAlQuranDB",1);
+
   demande.onupgradeneeded=()=>{
    const db=demande.result;
    if(!db.objectStoreNames.contains("traductions")){
     db.createObjectStore("traductions",{keyPath:"id"});
    }
   };
+
   demande.onsuccess=()=>resolve(demande.result);
   demande.onerror=()=>reject(demande.error);
+  demande.onblocked=()=>reject(new Error("Base de données bloquée."));
  });
 }
 
 async function lireSourateEnCache(langue,numero){
+ let db;
  try{
-  const db=await ouvrirBaseCoran();
+  db=await ouvrirBaseCoran();
   return await new Promise((resolve,reject)=>{
    const tx=db.transaction("traductions","readonly");
    const demande=tx.objectStore("traductions").get(langue+"-"+numero);
+
    demande.onsuccess=()=>resolve(demande.result||null);
    demande.onerror=()=>reject(demande.error);
+   tx.onabort=()=>reject(tx.error||new Error("Lecture interrompue."));
   });
  }catch(e){
   console.warn("Lecture hors ligne indisponible :",e);
   return null;
+ }finally{
+  if(db)db.close();
  }
 }
 
 async function enregistrerSourateEnCache(langue,numero,versets,phonVersets){
+ let db;
  try{
-  const db=await ouvrirBaseCoran();
+  db=await ouvrirBaseCoran();
+
   await new Promise((resolve,reject)=>{
    const tx=db.transaction("traductions","readwrite");
+
    tx.objectStore("traductions").put({
     id:langue+"-"+numero,
     langue,
     numero,
     versets,
-    phonVersets:phonVersets||[]
+    phonVersets:phonVersets||[],
+    dateEnregistrement:new Date().toISOString()
    });
+
    tx.oncomplete=resolve;
    tx.onerror=()=>reject(tx.error);
+   tx.onabort=()=>reject(tx.error||new Error("Enregistrement interrompu."));
   });
-  db.close();
+
+  return true;
  }catch(e){
   console.warn("Enregistrement hors ligne impossible :",e);
+  return false;
+ }finally{
+  if(db)db.close();
  }
 }
-
 
 // Gestion des versets favoris
 function lireFavoris(){
@@ -789,21 +807,32 @@ document.getElementById("telechargerSourate").addEventListener("click",async()=>
  const etat=document.getElementById("etatTelechargement");
  const numero=Number(select.value);
  const langue=document.getElementById("langue").value;
+
  etat.textContent="Vérification du téléchargement...";
 
  const cache=await lireSourateEnCache(langue,numero);
+
  if(cache && cache.versets && cache.versets.length){
-  etat.textContent="✅ Cette sourate est déjà enregistrée pour une lecture hors ligne.";
+  etat.textContent="✅ Cette sourate est déjà enregistrée hors ligne.";
   return;
  }
 
  etat.textContent="Téléchargement en cours...";
- await chargerSourate();
 
- const resultat=await lireSourateEnCache(langue,numero);
- etat.textContent=resultat && resultat.versets?.length
-  ?"✅ Sourate enregistrée pour une lecture hors ligne."
-  :"❌ Téléchargement impossible. Vérifie ta connexion Internet.";
+ try{
+  await chargerSourate();
+
+  const resultat=await lireSourateEnCache(langue,numero);
+
+  if(resultat && resultat.versets && resultat.versets.length){
+   etat.textContent="✅ Sourate enregistrée pour une lecture hors ligne.";
+  }else{
+   etat.textContent="❌ Enregistrement impossible. Vérifie ta connexion et réessaie.";
+  }
+ }catch(e){
+  console.error("Téléchargement impossible :",e);
+  etat.textContent="❌ Téléchargement impossible. Réessaie avec Internet.";
+ }
 });
 
 document.getElementById("langue").addEventListener("change",chargerSourate);
