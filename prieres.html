@@ -1,128 +1,179 @@
+
 <!DOCTYPE html>
 <html lang="fr">
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Prières - Lumière Islamique</title>
+<title>Noor Al-Quran - Horaires de prière</title>
+<link rel="stylesheet" href="theme.css">
 <style>
 *{box-sizing:border-box}
 body{margin:0;padding:16px;background:#090909;color:#eee;font-family:Arial}
-h1{text-align:center;color:#ddd}
-h2{font-size:19px;color:#ddd}
-.panel{background:#151515;border:1px solid #444;border-radius:14px;padding:15px;margin:14px 0}
+h1{text-align:center;color:#C0C0C0}
+h2{font-size:19px;color:#C0C0C0}
+.panel{background:#151515;border:1px solid #555;border-radius:14px;padding:15px;margin:14px 0}
 input,select,button{width:100%;padding:13px;margin:6px 0;background:#202020;color:#eee;border:1px solid #666;border-radius:9px;font-size:15px}
+button{cursor:pointer}
 .info{color:#aaa}
+.horaire{display:flex;justify-content:space-between;padding:10px;border-bottom:1px solid #444}
 </style>
-  <link rel="stylesheet" href="theme.css">
 </head>
 <body>
-<h1>🕌 Lumière Islamique</h1>
+
+<h1>🕌 Noor Al-Quran</h1>
 <p style="text-align:center;color:#aaa">Horaires de prière</p>
 
-<div class="panel" id="horairesPriereNoor">
- <h2>🕌 Horaires de prière</h2>
- <p class="info">Recherche ta ville pour afficher les horaires.</p>
- <input id="rechercheVillePriere" type="text"
-  placeholder="Exemple : Dakar">
- <button type="button" id="chercherVillePriere">🔎 Rechercher une ville</button>
- <select id="resultatsVillesPriere" style="display:none">
-  <option value="">Choisis une ville</option>
- </select>
- <p class="info" id="villeChoisiePriere"></p>
- <div id="listeHorairesPriere" class="info">
-  Recherche une ville pour commencer.
- </div>
- <p class="info" id="etatHorairesPriere"></p>
+<div class="panel">
+<h2>📍 Ma localisation</h2>
+<p class="info" id="villeChoisiePriere">Aucune ville sélectionnée.</p>
+<button id="localiserPriere">📍 Me localiser automatiquement</button>
+<input id="rechercheVillePriere" placeholder="Exemple : Dakar">
+<button id="chercherVillePriere">🔎 Rechercher une ville</button>
+<select id="resultatsVillesPriere" style="display:none">
+<option value="">Choisis une ville</option>
+</select>
+</div>
+
+<div class="panel">
+<h2>🕌 Les cinq prières</h2>
+<div id="listeHorairesPriere" class="info">
+Les horaires apparaîtront ici.
+</div>
+<p class="info" id="etatHorairesPriere"></p>
 </div>
 
 <script>
 (()=>{
- const recherche=document.getElementById("rechercheVillePriere");
- const bouton=document.getElementById("chercherVillePriere");
- const resultats=document.getElementById("resultatsVillesPriere");
- const liste=document.getElementById("listeHorairesPriere");
- const villeTexte=document.getElementById("villeChoisiePriere");
- const etat=document.getElementById("etatHorairesPriere");
- let villes=[];
+const $=id=>document.getElementById(id);
+const villeTexte=$("villeChoisiePriere");
+const liste=$("listeHorairesPriere");
+const etat=$("etatHorairesPriere");
+const resultats=$("resultatsVillesPriere");
+let villes=[];
 
- async function afficherHoraires(ville){
-  villeTexte.textContent="Ville choisie : "+ville.name+
-   (ville.country ? ", "+ville.country : "");
-  liste.textContent="Chargement des horaires...";
-  try{
-   const maintenant=new Date();
-   const date=String(maintenant.getDate()).padStart(2,"0")+"-"+
-    String(maintenant.getMonth()+1).padStart(2,"0")+"-"+
-    maintenant.getFullYear();
-   const url="https://api.aladhan.com/v1/timings/"+date+
-    "?latitude="+encodeURIComponent(ville.latitude)+
-    "&longitude="+encodeURIComponent(ville.longitude)+
-    "&method=3";
-   const reponse=await fetch(url);
-   if(!reponse.ok) throw new Error("Erreur réseau");
-   const resultat=await reponse.json();
-   if(resultat.code!==200) throw new Error("Horaires indisponibles");
-   const t=resultat.data.timings;
-   const noms=[
-    ["Fajr",t.Fajr],["Dhuhr",t.Dhuhr],["Asr",t.Asr],
-    ["Maghrib",t.Maghrib],["Isha",t.Isha]
-   ];
-   liste.innerHTML="<p><strong>Horaires du jour</strong></p>"+
-    noms.map(x=>"<p>"+x[0]+" : <strong>"+x[1]+"</strong></p>").join("");
-   etat.textContent="Horaires calculés pour la ville sélectionnée.";
-   localStorage.setItem("noorVillePriere",JSON.stringify(ville));
-  }catch(e){
-   liste.textContent="Impossible de charger les horaires. Vérifie ta connexion.";
-   etat.textContent="";
-  }
- }
+function cleCache(ville,date){
+return "noorHoraires_"+date+"_"+ville.latitude.toFixed(3)+"_"+ville.longitude.toFixed(3);
+}
 
- bouton.addEventListener("click",async()=>{
-  const nom=recherche.value.trim();
-  if(!nom){
-   etat.textContent="Écris le nom d'une ville.";
-   return;
-  }
-  etat.textContent="Recherche en cours...";
-  resultats.style.display="none";
-  try{
-   const url="https://geocoding-api.open-meteo.com/v1/search?name="+
-    encodeURIComponent(nom)+"&count=10&language=fr&format=json";
-   const reponse=await fetch(url);
-   if(!reponse.ok) throw new Error("Recherche impossible");
-   const data=await reponse.json();
-   villes=data.results||[];
-   resultats.innerHTML='<option value="">Choisis une ville</option>';
-   villes.forEach((v,i)=>{
-    const option=document.createElement("option");
-    option.value=String(i);
-    option.textContent=v.name+
-     (v.admin1 ? " - "+v.admin1 : "")+
-     (v.country ? " ("+v.country+")" : "");
-    resultats.appendChild(option);
-   });
-   resultats.style.display=villes.length ? "block" : "none";
-   etat.textContent=villes.length ?
-    "Choisis ta ville dans la liste." : "Aucune ville trouvée.";
-  }catch(e){
-   etat.textContent="Recherche impossible. Vérifie ta connexion.";
-  }
- });
+function afficher(t,mode){
+const noms=[
+["Fajr","Aube"],
+["Dhuhr","Midi"],
+["Asr","Après-midi"],
+["Maghrib","Coucher du soleil"],
+["Isha","Nuit"]
+];
+liste.innerHTML=noms.map(([nom,label])=>
+'<div class="horaire"><span>'+label+'</span><strong>'+t[nom]+'</strong></div>'
+).join("");
+etat.textContent=mode;
+}
 
- resultats.addEventListener("change",()=>{
-  const ville=villes[Number(resultats.value)];
-  if(ville) afficherHoraires(ville);
- });
+function dateDuJour(){
+const d=new Date();
+return String(d.getDate()).padStart(2,"0")+"-"+
+String(d.getMonth()+1).padStart(2,"0")+"-"+d.getFullYear();
+}
 
- try{
-  const sauvegardee=JSON.parse(localStorage.getItem("noorVillePriere"));
-  if(sauvegardee && sauvegardee.latitude && sauvegardee.longitude){
-   afficherHoraires(sauvegardee);
-  }
- }catch(e){}
+async function afficherHoraires(ville){
+villeTexte.textContent="Ville : "+(ville.name||"Ma position")+
+(ville.country?", "+ville.country:"");
+localStorage.setItem("noorVillePriere",JSON.stringify(ville));
+
+const date=dateDuJour();
+const cle=cleCache(ville,date);
+
+try{
+liste.textContent="Chargement des horaires...";
+const url="https://api.aladhan.com/v1/timings/"+date+
+"?latitude="+encodeURIComponent(ville.latitude)+
+"&longitude="+encodeURIComponent(ville.longitude)+
+"&method=3";
+const reponse=await fetch(url);
+if(!reponse.ok)throw new Error("Réseau indisponible");
+const resultat=await reponse.json();
+if(resultat.code!==200)throw new Error("Horaires indisponibles");
+const t=resultat.data.timings;
+localStorage.setItem(cle,JSON.stringify(t));
+afficher(t,"Horaires du jour téléchargés et enregistrés.");
+}catch(e){
+const sauvegarde=localStorage.getItem(cle);
+if(sauvegarde){
+afficher(JSON.parse(sauvegarde),"📴 Horaires enregistrés : mode hors connexion.");
+}else{
+liste.textContent="Aucun horaire enregistré pour aujourd'hui. Connecte-toi une fois à Internet.";
+etat.textContent="La localisation est conservée sur ton téléphone.";
+}
+}
+}
+
+$("localiserPriere").addEventListener("click",()=>{
+if(!navigator.geolocation){
+etat.textContent="La géolocalisation n'est pas disponible.";
+return;
+}
+etat.textContent="Recherche de ta position...";
+navigator.geolocation.getCurrentPosition(
+position=>{
+const ville={
+name:"Ma position GPS",
+country:"",
+latitude:position.coords.latitude,
+longitude:position.coords.longitude
+};
+afficherHoraires(ville);
+},
+erreur=>{
+etat.textContent="Localisation refusée ou indisponible. Vérifie l'autorisation GPS.";
+},
+{enableHighAccuracy:true,timeout:15000,maximumAge:60000}
+);
+});
+
+$("chercherVillePriere").addEventListener("click",async()=>{
+const nom=$("rechercheVillePriere").value.trim();
+if(!nom){
+etat.textContent="Écris le nom d'une ville.";
+return;
+}
+etat.textContent="Recherche de la ville...";
+resultats.style.display="none";
+try{
+const url="https://geocoding-api.open-meteo.com/v1/search?name="+
+encodeURIComponent(nom)+"&count=10&language=fr&format=json";
+const reponse=await fetch(url);
+if(!reponse.ok)throw new Error();
+const data=await reponse.json();
+villes=data.results||[];
+resultats.innerHTML='<option value="">Choisis une ville</option>';
+villes.forEach((v,i)=>{
+const option=document.createElement("option");
+option.value=String(i);
+option.textContent=v.name+
+(v.admin1?" - "+v.admin1:"")+
+(v.country?" ("+v.country+")":"");
+resultats.appendChild(option);
+});
+resultats.style.display=villes.length?"block":"none";
+etat.textContent=villes.length?"Choisis ta ville dans la liste.":"Aucune ville trouvée.";
+}catch(e){
+etat.textContent="Recherche impossible sans connexion Internet.";
+}
+});
+
+resultats.addEventListener("change",()=>{
+const v=villes[Number(resultats.value)];
+if(v)afficherHoraires(v);
+});
+
+try{
+const ancienne=JSON.parse(localStorage.getItem("noorVillePriere"));
+if(ancienne&&Number.isFinite(Number(ancienne.latitude))&&Number.isFinite(Number(ancienne.longitude))){
+afficherHoraires(ancienne);
+}
+}catch(e){}
 })();
 </script>
-
-  <script src="theme.js"></script>
+<script src="theme.js"></script>
 </body>
 </html>

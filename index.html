@@ -350,7 +350,7 @@ function openMenu(name){
 }
 
 
-async function actualiserProchainePriere(){
+function actualiserProchainePriere(){
  const nom=document.querySelector(".prayer-name");
  const arabe=document.querySelector(".arabic");
  const compte=document.getElementById("timer");
@@ -358,76 +358,90 @@ async function actualiserProchainePriere(){
  const elements=["Fajr","Dhuhr","Asr","Maghrib","Isha"];
  const arabes=["الفجر","الظهر","العصر","المغرب","العشاء"];
 
- try{
-  const ville=JSON.parse(localStorage.getItem("noorVillePriere")||"null");
-  if(!ville || !ville.latitude || !ville.longitude){
-   nom.textContent="Ville non choisie";
-   arabe.textContent="اختر مدينتك";
-   compte.textContent="Choisir une ville";
-   villeTexte.textContent="Choisis ta ville dans la rubrique Prières.";
-   return;
-  }
+ function dateDuJour(){
+  const d=new Date();
+  return String(d.getDate()).padStart(2,"0")+"-"+
+   String(d.getMonth()+1).padStart(2,"0")+"-"+d.getFullYear();
+ }
 
-  const maintenant=new Date();
-  const date=String(maintenant.getDate()).padStart(2,"0")+"-"+
-   String(maintenant.getMonth()+1).padStart(2,"0")+"-"+
-   maintenant.getFullYear();
+ function actualiser(){
+  try{
+   const ville=JSON.parse(localStorage.getItem("noorVillePriere")||"null");
 
-  const url="https://api.aladhan.com/v1/timings/"+date+
-   "?latitude="+encodeURIComponent(ville.latitude)+
-   "&longitude="+encodeURIComponent(ville.longitude)+
-   "&method=3";
+   if(!ville || ville.latitude==null || ville.longitude==null){
+    nom.textContent="Ville non choisie";
+    arabe.textContent="اختر مدينتك";
+    compte.textContent="Choisir une ville";
+    if(villeTexte) villeTexte.textContent="Choisis ta ville dans Prières.";
+    return;
+   }
 
-  const reponse=await fetch(url);
-  if(!reponse.ok) throw new Error("Réseau indisponible");
-  const resultat=await reponse.json();
-  if(resultat.code!==200) throw new Error("Horaires indisponibles");
+   const cle="noorHoraires_"+dateDuJour()+"_"+
+    Number(ville.latitude).toFixed(3)+"_"+
+    Number(ville.longitude).toFixed(3);
 
-  const horaires=resultat.data.timings;
-  const heures=elements.map(n=>{
-   const valeur=horaires[n].split(" ")[0];
-   const [h,m]=valeur.split(":").map(Number);
-   return h*60+m;
-  });
+   const sauvegarde=localStorage.getItem(cle);
 
-  function actualiser(){
+   if(!sauvegarde){
+    nom.textContent="Horaires non enregistrés";
+    arabe.textContent="المواقيت غير محفوظة";
+    compte.textContent="Ouvre Prières avec Internet";
+    return;
+   }
+
+   const horaires=JSON.parse(sauvegarde);
+   const heures=elements.map(n=>{
+    if(!horaires[n]) throw new Error("Horaire manquant : "+n);
+    const [h,m]=horaires[n].split(" ")[0].split(":").map(Number);
+    if(!Number.isFinite(h)||!Number.isFinite(m)) throw new Error("Horaire invalide");
+    return h*60+m;
+   });
+
    const maintenant=new Date();
-   const minutes=maintenant.getHours()*60+maintenant.getMinutes();
+   const minutes=maintenant.getHours()*60+
+    maintenant.getMinutes()+maintenant.getSeconds()/60;
+
    let index=heures.findIndex(h=>h>minutes);
    let demain=false;
    if(index===-1){index=0;demain=true;}
 
    nom.textContent=elements[index];
    arabe.textContent=arabes[index];
-   const blocs=document.querySelectorAll(".prayer-item");
-   blocs.forEach((bloc,i)=>{
+
+   document.querySelectorAll(".prayer-item").forEach((bloc,i)=>{
     bloc.classList.toggle("active",i===index);
-    const strong=bloc.querySelector("strong");
-    if(strong) bloc.innerHTML='<div class="prayer-dot"></div><strong>'+elements[i]+'</strong>'+horaires[elements[i]].split(" ")[0];
+    bloc.innerHTML='<div class="prayer-dot"></div><strong>'+
+     elements[i]+'</strong>'+horaires[elements[i]].split(" ")[0];
    });
 
    const cible=new Date(maintenant);
    cible.setHours(Math.floor(heures[index]/60),heures[index]%60,0,0);
-   if(demain || cible<=maintenant) cible.setDate(cible.getDate()+1);
+   if(demain||cible<=maintenant) cible.setDate(cible.getDate()+1);
 
-   let secondes=Math.max(0,Math.floor((cible-maintenant)/1000));
+   const secondes=Math.max(0,Math.floor((cible-maintenant)/1000));
    const h=String(Math.floor(secondes/3600)).padStart(2,"0");
    const m=String(Math.floor(secondes%3600/60)).padStart(2,"0");
-   const sec=String(secondes%60).padStart(2,"0");
-   compte.textContent=h+":"+m+":"+sec;
+   const s=String(secondes%60).padStart(2,"0");
+   compte.textContent=h+":"+m+":"+s;
+
+   if(villeTexte){
+    villeTexte.textContent="♧ "+(ville.name||"Ma position")+
+     (ville.country?", "+ville.country:"")+" · horaires locaux";
+   }
+  }catch(e){
+   nom.textContent="Horaires indisponibles";
+   arabe.textContent="تعذر تحميل المواقيت";
+   compte.textContent="Erreur de lecture";
+   console.error(e);
   }
-
-  villeTexte.textContent="♧ "+ville.name+(ville.country?", "+ville.country:"")+" · horaires locaux";
-  actualiser();
-  if(window.noorTimerPriere) clearInterval(window.noorTimerPriere);
-  window.noorTimerPriere=setInterval(actualiser,1000);
-
- }catch(e){
-  nom.textContent="Horaires indisponibles";
-  arabe.textContent="تعذر تحميل المواقيت";
-  compte.textContent="Vérifie ta connexion";
-  console.error(e);
  }
+
+ actualiser();
+ if(window.noorTimerPriere) clearInterval(window.noorTimerPriere);
+ window.noorTimerPriere=setInterval(actualiser,1000);
+ document.addEventListener("visibilitychange",()=>{
+  if(!document.hidden) actualiser();
+ });
 }
 
 actualiserProchainePriere();
