@@ -119,6 +119,15 @@ audio{width:100%;margin-top:10px}
 </div>
 
 <p class="info" id="etatAudio"></p>
+
+<div class="telechargement-audio">
+ <button type="button" id="telechargerAudio">
+  📥 Télécharger cette sourate
+ </button>
+ <progress id="progressionAudio" value="0" max="100"
+  style="display:none;width:100%"></progress>
+ <p class="info" id="etatTelechargementAudio"></p>
+</div>
 </div>
 
 <div class="panel">
@@ -372,11 +381,33 @@ async function preparerAudio(){
 
   if(requete!==numeroRequeteAudio)return;
 
-  audio.src=lien;
+  const cacheAudio=await caches.open("noor-al-quran-audio-v1");
+  const fichierEnregistre=await cacheAudio.match(lien);
+
+  if(requete!==numeroRequeteAudio)return;
+
+  if(window.noorAudioLocal){
+   URL.revokeObjectURL(window.noorAudioLocal);
+   window.noorAudioLocal=null;
+  }
+
+  if(fichierEnregistre){
+   window.noorAudioLocal=URL.createObjectURL(
+    await fichierEnregistre.blob()
+   );
+   audio.src=window.noorAudioLocal;
+   document.getElementById("etatAudio").textContent=
+    "Audio disponible hors ligne.";
+  }else{
+   audio.src=lien;
+  }
+
   audio.load();
 
   document.getElementById("etatAudio").textContent=
-   "Audio prêt. Appuie sur Lecture.";
+   fichierEnregistre
+    ? "Audio disponible hors ligne."
+    : "Audio prêt. Appuie sur Lecture.";
 
  }catch(e){
   if(requete!==numeroRequeteAudio)return;
@@ -832,6 +863,97 @@ document.getElementById("telechargerSourate").addEventListener("click",async()=>
  }catch(e){
   console.error("Téléchargement impossible :",e);
   etat.textContent="❌ Téléchargement impossible. Réessaie avec Internet.";
+ }
+});
+
+
+document.getElementById("telechargerAudio").addEventListener("click",async()=>{
+ const bouton=document.getElementById("telechargerAudio");
+ const etat=document.getElementById("etatTelechargementAudio");
+ const barre=document.getElementById("progressionAudio");
+
+ if(!choixAudio){
+  etat.textContent="Choisis d'abord un récitant.";
+  return;
+ }
+
+ const numero=Number(select.value);
+ const nomFichier=choixAudio.fichier.replace(
+  "{surah:03d}",String(numero).padStart(3,"0")
+ );
+ const lien=choixAudio.base+nomFichier;
+
+ if(!choixAudio.sourates.includes(numero)){
+  etat.textContent="Audio indisponible pour cette sourate.";
+  return;
+ }
+
+ bouton.disabled=true;
+ barre.style.display="block";
+ barre.value=0;
+
+ try{
+  etat.textContent="Vérification du fichier...";
+  const cache=await caches.open("noor-al-quran-audio-v1");
+
+  if(await cache.match(lien)){
+   etat.textContent="Cette sourate est déjà téléchargée.";
+   await preparerAudio();
+   return;
+  }
+
+  etat.textContent="Téléchargement en cours...";
+  const reponse=await fetch(lien);
+
+  if(!reponse.ok || reponse.type==="opaque"){
+   throw new Error("Fichier audio inaccessible.");
+  }
+
+  const total=Number(reponse.headers.get("Content-Length"))||0;
+  const morceaux=[];
+  let taille=0;
+
+  if(reponse.body){
+   const lecteur=reponse.body.getReader();
+
+   while(true){
+    const resultat=await lecteur.read();
+    if(resultat.done)break;
+    morceaux.push(resultat.value);
+    taille+=resultat.value.length;
+
+    if(total){
+     barre.value=Math.round(taille/total*100);
+     etat.textContent="Téléchargement : "+barre.value+" %";
+    }else{
+     etat.textContent="Téléchargement : "+
+      (taille/1048576).toFixed(1)+" Mo reçus";
+    }
+   }
+  }else{
+   const blob=await reponse.blob();
+   morceaux.push(blob);
+   taille=blob.size;
+  }
+
+  const type=reponse.headers.get("Content-Type")||"audio/mpeg";
+  const blob=new Blob(morceaux,{type});
+
+  if(!taille)throw new Error("Fichier vide.");
+
+  await cache.put(lien,new Response(blob,{
+   headers:{"Content-Type":type}
+  }));
+
+  barre.value=100;
+  etat.textContent="Téléchargement terminé !";
+  await preparerAudio();
+
+ }catch(e){
+  console.error("Téléchargement audio :",e);
+  etat.textContent="Téléchargement impossible. Vérifie la connexion et l'accès au serveur audio.";
+ }finally{
+  bouton.disabled=false;
  }
 });
 
