@@ -1,0 +1,96 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="theme-color" content="#090909">
+<title>Quiz de la prière - Noor Al-Quran</title>
+<link rel="stylesheet" href="theme.css">
+<style>
+body{background:#090909;color:#fff;font-family:Arial,sans-serif;padding:18px}
+.quiz{max-width:600px;margin:25px auto;background:#191919;border:1px solid #555;border-radius:16px;padding:20px}
+h1,.argent{color:#C0C0C0}
+button{width:100%;padding:14px;margin:8px 0;border:1px solid #888;border-radius:10px;background:#292929;color:white;font-size:16px}
+button:active{background:#555}
+.retour{display:inline-block;color:#C0C0C0;margin-bottom:15px}
+#resultat{min-height:28px;margin-top:12px}
+</style>
+</head>
+<body>
+<div class="quiz">
+<a class="retour" href="index.html">← Retour à l'accueil</a>
+<h1>Quiz de la prière</h1>
+<p>Teste tes connaissances avec ces 5 questions.</p>
+<p id="progression" class="argent"></p>
+<h2 id="question"></h2>
+<div id="choix"></div>
+<p id="resultat" aria-live="polite"></p>
+<button id="suivant" onclick="suivant()" hidden>Question suivante</button>
+<p id="score" class="argent"></p>
+</div>
+
+<script>
+const questions=[
+{q:"Combien de prières obligatoires y a-t-il chaque jour ?",c:["3","5","7"],r:1},
+{q:"Comment appelle-t-on les ablutions avant la prière ?",c:["Woudou","Adhan","Dhikr"],r:0},
+{q:"Vers quoi se tourne-t-on pendant la prière ?",c:["La lune","La Qibla","Le soleil"],r:1},
+{q:"Comment appelle-t-on une unité de prière ?",c:["Rak'a","Sourate","Salam"],r:0},
+{q:"Quelle prière obligatoire comporte trois rak'a ?",c:["Fajr","Maghrib","Asr"],r:1}
+];
+
+let numero=0;
+let points=0;
+let repondu=false;
+
+function afficher(){
+ const q=questions[numero];
+ document.getElementById("progression").textContent="Question "+(numero+1)+" sur "+questions.length;
+ document.getElementById("question").textContent=q.q;
+ document.getElementById("choix").innerHTML="";
+ document.getElementById("resultat").textContent="";
+ document.getElementById("suivant").hidden=true;
+ repondu=false;
+
+ q.c.forEach((choix,index)=>{
+  const bouton=document.createElement("button");
+  bouton.textContent=choix;
+  bouton.onclick=()=>verifier(index);
+  document.getElementById("choix").appendChild(bouton);
+ });
+}
+
+function verifier(index){
+ if(repondu)return;
+ repondu=true;
+ const bonne=questions[numero].r;
+ if(index===bonne){
+  points++;
+  document.getElementById("resultat").textContent="Bonne réponse !";
+ }else{
+  document.getElementById("resultat").textContent="Pas tout à fait. Bonne réponse : "+questions[numero].c[bonne]+".";
+ }
+ document.querySelectorAll("#choix button").forEach(b=>b.disabled=true);
+ document.getElementById("suivant").hidden=false;
+ document.getElementById("suivant").textContent=
+  numero===questions.length-1?"Voir mon résultat":"Question suivante";
+}
+
+function suivant(){
+ if(!repondu)return;
+ numero++;
+ if(numero<questions.length){
+  afficher();
+ }else{
+  document.querySelector(".quiz").innerHTML=
+   '<a class="retour" href="index.html">← Retour à l’accueil</a>'+
+   '<h1>Quiz terminé !</h1>'+
+   '<h2 class="argent">Ton résultat : '+points+' / '+questions.length+'</h2>'+
+   '<p>Bravo pour ta participation ! Continue à apprendre.</p>'+
+   '<button onclick="location.reload()">Recommencer le quiz</button>';
+ }
+}
+afficher();
+</script>
+<script src="theme.js"></script>
+</body>
+</html>
