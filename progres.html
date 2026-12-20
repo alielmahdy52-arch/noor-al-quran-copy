@@ -73,6 +73,22 @@ li{padding:9px 0;color:#ccc;border-bottom:1px solid #333}
 </section>
 
 <section class="card">
+ <h2>🎯 Mon objectif quotidien</h2>
+ <p class="muted">Choisis le nombre de versets que tu souhaites lire chaque jour.</p>
+ <select id="objectifVersets">
+  <option value="5">5 versets par jour</option>
+  <option value="10">10 versets par jour</option>
+  <option value="20">20 versets par jour</option>
+  <option value="50">50 versets par jour</option>
+ </select>
+ <p id="compteurVersets">0 verset lu aujourd'hui</p>
+ <div class="barre">
+  <div id="remplissageVersets" style="height:100%;width:0%;background:#20c987"></div>
+ </div>
+ <p id="detailObjectif" class="muted">Objectif : 10 versets</p>
+</section>
+
+<section class="card">
  <h2>📊 Progression du Coran</h2>
  <div class="barre"><div id="remplissage"></div></div>
  <p id="detail" class="muted">0 sourate sur 114</p>
@@ -87,6 +103,47 @@ li{padding:9px 0;color:#ccc;border-bottom:1px solid #333}
 
 <script>
 const CLE="noorHistoriqueLectures";
+const CLE_VERSETS="noorVersetsLus";
+const CLE_OBJECTIF="noorObjectifVersets";
+
+function afficherObjectifQuotidien(){
+ const aujourdHui=new Date().toLocaleDateString("fr-CA");
+ let versets=[];
+
+ try{
+  versets=JSON.parse(localStorage.getItem(CLE_VERSETS)||"[]");
+  if(!Array.isArray(versets))versets=[];
+ }catch(e){versets=[];}
+
+ const lus=[...new Map(
+  versets
+   .filter(x=>x.date===aujourdHui)
+   .map(x=>[x.sourate+"-"+x.verset,x])
+ ).values()];
+
+ let objectif=Number(localStorage.getItem(CLE_OBJECTIF))||10;
+ if(![5,10,20,50].includes(objectif))objectif=10;
+
+ const select=document.getElementById("objectifVersets");
+ select.value=String(objectif);
+
+ const total=lus.length;
+ const pourcentage=Math.min(100,Math.round(total/objectif*100));
+
+ document.getElementById("compteurVersets").textContent=
+  total+" verset(s) lu(s) aujourd'hui";
+ document.getElementById("remplissageVersets").style.width=
+  pourcentage+"%";
+ document.getElementById("detailObjectif").textContent=
+  total>=objectif
+   ?"🎉 Objectif quotidien atteint ! ("+objectif+" versets)"
+   :"Objectif : "+objectif+" versets — encore "+(objectif-total)+" à lire";
+}
+
+document.getElementById("objectifVersets").addEventListener("change",e=>{
+ localStorage.setItem(CLE_OBJECTIF,e.target.value);
+ afficherObjectifQuotidien();
+});
 
 function afficherProgres(){
  let lectures=[];
@@ -124,6 +181,7 @@ function afficherProgres(){
 }
 
 afficherProgres();
+afficherObjectifQuotidien();
 </script>
   <script src="theme.js"></script>
 </body>

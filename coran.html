@@ -691,7 +691,48 @@ async function chargerSourate(){
     }
    });
 
-   commandes.append(boutonFavori,repetitions,boutonRepeter);
+   const boutonLu=document.createElement("button");
+   boutonLu.type="button";
+
+   const dateDuJour=new Date().toLocaleDateString("fr-CA");
+   const cleVersets="noorVersetsLus";
+   const lireVersetsLus=()=>{
+    try{
+     const donnees=JSON.parse(localStorage.getItem(cleVersets)||"[]");
+     return Array.isArray(donnees)?donnees:[];
+    }catch(e){return [];}
+   };
+
+   const dejaLu=()=>lireVersetsLus().some(x=>
+    x.sourate===numero && x.verset===numeroVerset && x.date===dateDuJour
+   );
+
+   const actualiserBoutonLu=()=>{
+    boutonLu.textContent=dejaLu()?"✅ Lu aujourd'hui":"📖 Marquer comme lu";
+   };
+
+   actualiserBoutonLu();
+
+   boutonLu.addEventListener("click",()=>{
+    const lus=lireVersetsLus();
+
+    if(dejaLu()){
+     boutonLu.textContent="✅ Déjà enregistré";
+     return;
+    }
+
+    lus.push({
+     sourate:numero,
+     nom:sourates[numero-1],
+     verset:numeroVerset,
+     date:dateDuJour
+    });
+
+    localStorage.setItem(cleVersets,JSON.stringify(lus));
+    actualiserBoutonLu();
+   });
+
+   commandes.append(boutonFavori,repetitions,boutonRepeter,boutonLu);
    bloc.append(ar,ph,tr,n,commandes);
    contenu.appendChild(bloc);
   });
