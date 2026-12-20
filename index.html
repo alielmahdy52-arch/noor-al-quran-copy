@@ -454,7 +454,12 @@ actualiserProchainePriere();
 if ("serviceWorker" in navigator) {
   window.addEventListener("load", () => {
     navigator.serviceWorker.register("sw.js")
-      .then(() => console.log("Service Worker active"))
+      .then(registration => {
+        console.log("Service Worker actif");
+        registration.update().catch(err =>
+          console.warn("Vérification de mise à jour impossible :", err)
+        );
+      })
       .catch(err => console.error("Erreur Service Worker :", err));
   });
 }
