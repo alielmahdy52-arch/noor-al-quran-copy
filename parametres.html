@@ -73,6 +73,20 @@ footer{text-align:center;color:#888;margin-top:35px;font-size:13px}
   Lecteur du Coran et récitations　›
 </button>
 
+
+<h2>💾 SAUVEGARDE ET RESTAURATION</h2>
+<div class="item">
+  <p>Conserve tes données Noor Al-Quran.</p>
+  <button type="button" id="exporterDonnees">📥 Exporter mes données</button>
+  <p></p>
+  <button type="button" id="restaurerDonnees">📤 Restaurer mes données</button>
+  <input type="file" id="fichierSauvegarde" accept=".json,application/json" hidden>
+  <p class="note" id="etatSauvegarde">
+    La sauvegarde contient tes favoris, tes progrès et tes préférences.
+    Garde le fichier dans un endroit sûr.
+  </p>
+</div>
+
 <h2>ℹ️ À PROPOS</h2>
 <div class="item">
   Noor Al-Quran<br>
@@ -110,6 +124,118 @@ themeSelect.value = localStorage.getItem("noorTheme") || "sombre";
 themeSelect.addEventListener("change", function () {
   localStorage.setItem("noorTheme", themeSelect.value);
   location.reload();
+});
+
+
+const boutonExport=document.getElementById("exporterDonnees");
+const boutonRestaurer=document.getElementById("restaurerDonnees");
+const fichierSauvegarde=document.getElementById("fichierSauvegarde");
+const etatSauvegarde=document.getElementById("etatSauvegarde");
+
+function donneesExportables(){
+  const donnees={};
+
+  for(let i=0;i<localStorage.length;i++){
+    const cle=localStorage.key(i);
+
+    if(cle && cle.startsWith("noor") &&
+       !cle.startsWith("noorHoraires_")){
+      donnees[cle]=localStorage.getItem(cle);
+    }
+  }
+
+  return donnees;
+}
+
+boutonExport.addEventListener("click",()=>{
+  try{
+    const sauvegarde={
+      application:"Noor Al-Quran",
+      version:1,
+      date:new Date().toISOString(),
+      donnees:donneesExportables()
+    };
+
+    const blob=new Blob(
+      [JSON.stringify(sauvegarde,null,2)],
+      {type:"application/json"}
+    );
+
+    const url=URL.createObjectURL(blob);
+    const lien=document.createElement("a");
+    const date=new Date().toISOString().slice(0,10);
+
+    lien.href=url;
+    lien.download="noor-al-quran-sauvegarde-"+date+".json";
+    document.body.appendChild(lien);
+    lien.click();
+    lien.remove();
+
+    setTimeout(()=>URL.revokeObjectURL(url),1000);
+    etatSauvegarde.textContent="Sauvegarde créée avec succès.";
+  }catch(error){
+    etatSauvegarde.textContent="Impossible de créer la sauvegarde.";
+    console.error(error);
+  }
+});
+
+boutonRestaurer.addEventListener("click",()=>{
+  fichierSauvegarde.click();
+});
+
+fichierSauvegarde.addEventListener("change",async()=>{
+  const fichier=fichierSauvegarde.files[0];
+  if(!fichier)return;
+
+  try{
+    if(fichier.size>1024*1024){
+      throw new Error("Fichier trop volumineux.");
+    }
+
+    const sauvegarde=JSON.parse(await fichier.text());
+
+    if(
+      sauvegarde.application!=="Noor Al-Quran" ||
+      sauvegarde.version!==1 ||
+      !sauvegarde.donnees ||
+      typeof sauvegarde.donnees!=="object" ||
+      Array.isArray(sauvegarde.donnees)
+    ){
+      throw new Error("Format de sauvegarde invalide.");
+    }
+
+    const entrees=Object.entries(sauvegarde.donnees);
+
+    if(entrees.some(([cle,valeur])=>
+      !cle.startsWith("noor") ||
+      cle.startsWith("noorHoraires_") ||
+      typeof valeur!=="string"
+    )){
+      throw new Error("Certaines données ne sont pas valides.");
+    }
+
+    if(!confirm(
+      "Restaurer "+entrees.length+
+      " élément(s) ? Les données portant les mêmes noms seront remplacées."
+    )){
+      etatSauvegarde.textContent="Restauration annulée.";
+      return;
+    }
+
+    for(const [cle,valeur] of entrees){
+      localStorage.setItem(cle,valeur);
+    }
+
+    etatSauvegarde.textContent=
+      "Restauration réussie. Recharge la page pour appliquer les réglages.";
+
+    alert("Données restaurées. Recharge Noor Al-Quran.");
+  }catch(error){
+    etatSauvegarde.textContent=
+      "Restauration impossible : "+error.message;
+  }finally{
+    fichierSauvegarde.value="";
+  }
 });
 
 </script>
