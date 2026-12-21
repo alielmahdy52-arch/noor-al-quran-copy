@@ -4,7 +4,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Inscription - Lumière Islamique</title>
+<title>Inscription - Noor Al-Quran</title>
 <style>
 *{box-sizing:border-box}
 body{
@@ -53,7 +53,7 @@ a{color:#e7c56b}
 <body>
 <div class="container">
  <div class="logo">☾</div>
- <h1>Lumière Islamique</h1>
+ <h1>Noor Al-Quran</h1>
  <p class="subtitle">La lumière du Coran dans ton quotidien.</p>
  <div class="avatar">☾</div>
  <h2>Créer un compte</h2>
@@ -64,20 +64,14 @@ a{color:#e7c56b}
   <input id="confirm" type="password" placeholder="Confirmer le mot de passe" minlength="8" required>
   <button type="submit">S'inscrire</button>
  </form>
- <button class="secondary" onclick="alert('La connexion sera ajoutée ensuite.')">Se connecter</button>
+ <button class="secondary" type="button" id="toggleAuth">Se connecter</button>
  <button class="secondary" onclick="location.href='index.html'">Continuer comme invité</button>
  <p class="subtitle">Qu'Allah illumine ton chemin 🤲</p>
 </div>
-<script>
-document.getElementById("register").addEventListener("submit",function(e){
- e.preventDefault();
- if(document.getElementById("password").value !== document.getElementById("confirm").value){
-  alert("Les mots de passe ne correspondent pas.");
-  return;
- }
- alert("La page est prête ! Le vrai système de création de compte sera ajouté ensuite.");
-});
-</script>
+
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<script src="supabase-client.js"></script>
+<script src="auth.js"></script>
 <script src="theme.js"></script>
 </body>
 </html>
