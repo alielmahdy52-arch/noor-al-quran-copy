@@ -1161,6 +1161,17 @@ document.getElementById("telechargerAudio").addEventListener("click",async()=>{
    headers:{"Content-Type":type}
   }));
 
+  // Informations permettant d'identifier les nouveaux audios dans Paramètres
+  let metaAudio={};
+  try{
+   metaAudio=JSON.parse(localStorage.getItem("noorAudioTelecharges")||"{}")||{};
+  }catch(e){}
+  metaAudio[lien]={
+   numero,
+   reciteur:choixAudio.nom
+  };
+  localStorage.setItem("noorAudioTelecharges",JSON.stringify(metaAudio));
+
   barre.value=100;
   etat.textContent="Téléchargement terminé !";
   await preparerAudio();

@@ -17,6 +17,29 @@ button{cursor:pointer}
 .item button{background:#292929;color:#e7c47f;border:1px solid #555;padding:9px;border-radius:8px}
 .note{color:#aaa;font-size:13px;line-height:1.6}
 footer{text-align:center;color:#888;margin-top:35px;font-size:13px}
+
+/* Gestion du stockage Noor Al-Quran */
+.stockage-resume{
+ background:#202020;border:1px solid #444;border-radius:12px;
+ padding:14px;margin:12px 0;line-height:1.7
+}
+.stockage-liste{
+ background:#171717;border:1px solid #333;border-radius:12px;
+ padding:12px;margin:10px 0
+}
+.stockage-ligne{
+ display:flex;justify-content:space-between;align-items:center;
+ flex-wrap:wrap;gap:10px;padding:10px 0;
+ border-bottom:1px solid #333
+}
+.stockage-ligne:last-child{border-bottom:0}
+.stockage-ligne button,.stockage-action{
+ background:#292929;color:#e7c47f;border:1px solid #555;
+ padding:9px 12px;border-radius:8px
+}
+.stockage-etat{color:#aaa;font-size:13px;line-height:1.5}
+.stockage-titre{font-weight:bold;color:#e7c47f}
+
 </style>
   <link rel="stylesheet" href="theme.css">
 </head>
@@ -73,6 +96,31 @@ footer{text-align:center;color:#888;margin-top:35px;font-size:13px}
   Lecteur du Coran et récitations　›
 </button>
 
+
+
+<h2>💾 GESTION DU STOCKAGE</h2>
+<div class="item">
+ <p>Gère les sourates enregistrées sur cet appareil.</p>
+ <div class="stockage-resume">
+  <div>Textes et phonétique : <strong id="tailleTextes">Calcul...</strong></div>
+  <div>Fichiers audio : <strong id="tailleAudios">Calcul...</strong></div>
+  <div>Total : <strong id="tailleTotale">Calcul...</strong></div>
+ </div>
+ <button type="button" class="stockage-action" id="actualiserStockage">
+  🔄 Actualiser le stockage
+ </button>
+ <p class="stockage-etat" id="etatStockage">Lecture des téléchargements...</p>
+</div>
+
+<h2>📖 TEXTES ET PHONÉTIQUE TÉLÉCHARGÉS</h2>
+<div id="listeTextes" class="stockage-liste">
+ Chargement...
+</div>
+
+<h2>🎧 AUDIOS TÉLÉCHARGÉS</h2>
+<div id="listeAudios" class="stockage-liste">
+ Chargement...
+</div>
 
 <h2>💾 SAUVEGARDE ET RESTAURATION</h2>
 <div class="item">
@@ -237,6 +285,192 @@ fichierSauvegarde.addEventListener("change",async()=>{
     fichierSauvegarde.value="";
   }
 });
+
+
+// Gestion du stockage hors ligne Noor Al-Quran
+const DB_CORAN="noorAlQuranDB";
+const CACHE_AUDIO="noor-al-quran-audio-v1";
+const CLE_META_AUDIO="noorAudioTelecharges";
+
+function tailleMo(octets){
+ return (octets/1048576).toFixed(2)+" Mo";
+}
+
+function ouvrirBaseStockage(){
+ return new Promise((resolve,reject)=>{
+  const demande=indexedDB.open(DB_CORAN,1);
+  demande.onsuccess=()=>resolve(demande.result);
+  demande.onerror=()=>reject(demande.error);
+  demande.onblocked=()=>reject(new Error("Base de données bloquée."));
+ });
+}
+
+async function lireTextesStockage(){
+ let db;
+ try{
+  db=await ouvrirBaseStockage();
+  return await new Promise((resolve,reject)=>{
+   if(!db.objectStoreNames.contains("traductions")){
+    resolve([]);
+    return;
+   }
+   const tx=db.transaction("traductions","readonly");
+   const req=tx.objectStore("traductions").getAll();
+   req.onsuccess=()=>resolve(req.result||[]);
+   req.onerror=()=>reject(req.error);
+  });
+ }finally{
+  if(db)db.close();
+ }
+}
+
+async function supprimerTexteStockage(id){
+ if(!confirm("Supprimer ce texte et sa phonétique téléchargés ?"))return;
+ let db;
+ try{
+  db=await ouvrirBaseStockage();
+  await new Promise((resolve,reject)=>{
+   const tx=db.transaction("traductions","readwrite");
+   tx.objectStore("traductions").delete(id);
+   tx.oncomplete=resolve;
+   tx.onerror=()=>reject(tx.error);
+   tx.onabort=()=>reject(tx.error);
+  });
+  await actualiserStockage();
+ }catch(e){
+  alert("Suppression impossible : "+e.message);
+ }finally{
+  if(db)db.close();
+ }
+}
+
+function lireMetaStockage(){
+ try{
+  return JSON.parse(localStorage.getItem(CLE_META_AUDIO)||"{}")||{};
+ }catch(e){return {};}
+}
+
+async function supprimerAudioStockage(url){
+ if(!confirm("Supprimer ce fichier audio téléchargé ?"))return;
+ try{
+  const cache=await caches.open(CACHE_AUDIO);
+  await cache.delete(url);
+  const meta=lireMetaStockage();
+  delete meta[url];
+  localStorage.setItem(CLE_META_AUDIO,JSON.stringify(meta));
+  await actualiserStockage();
+ }catch(e){
+  alert("Suppression impossible : "+e.message);
+ }
+}
+
+function ajouterLigneStockage(parent,titre,detail,boutonTexte,action){
+ const ligne=document.createElement("div");
+ ligne.className="stockage-ligne";
+ const infos=document.createElement("div");
+ const nom=document.createElement("div");
+ nom.className="stockage-titre";
+ nom.textContent=titre;
+ const description=document.createElement("div");
+ description.className="stockage-etat";
+ description.textContent=detail;
+ infos.append(nom,description);
+ ligne.append(infos);
+ if(action){
+  const bouton=document.createElement("button");
+  bouton.type="button";
+  bouton.textContent=boutonTexte;
+  bouton.addEventListener("click",action);
+  ligne.append(bouton);
+ }
+ parent.append(ligne);
+}
+
+async function actualiserStockage(){
+ const listeTextes=document.getElementById("listeTextes");
+ const listeAudios=document.getElementById("listeAudios");
+ const etat=document.getElementById("etatStockage");
+
+ listeTextes.textContent="Lecture des textes...";
+ listeAudios.textContent="Lecture des audios...";
+ etat.textContent="Calcul du stockage...";
+
+ try{
+  let totalTextes=0;
+  let totalAudios=0;
+
+  const textes=await lireTextesStockage();
+  listeTextes.replaceChildren();
+
+  if(!textes.length){
+   listeTextes.textContent="Aucun texte téléchargé.";
+  }else{
+   for(const t of textes){
+    const octets=new Blob([JSON.stringify(t)]).size;
+    totalTextes+=octets;
+    const numero=Number(t.numero)||0;
+    const langue=t.langue||"Langue inconnue";
+    ajouterLigneStockage(
+     listeTextes,
+     "Sourate "+numero,
+     langue+" · Textes et phonétique · environ "+tailleMo(octets),
+     "Supprimer",
+     ()=>supprimerTexteStockage(t.id)
+    );
+   }
+  }
+
+  listeAudios.replaceChildren();
+  if(!("caches" in window)){
+   listeAudios.textContent="Cache Storage indisponible sur ce navigateur.";
+  }else{
+   const cache=await caches.open(CACHE_AUDIO);
+   const cles=await cache.keys();
+   const meta=lireMetaStockage();
+
+   if(!cles.length){
+    listeAudios.textContent="Aucun audio téléchargé.";
+   }else{
+    for(const requete of cles){
+     const reponse=await cache.match(requete);
+     if(!reponse)continue;
+     const blob=await reponse.blob();
+     totalAudios+=blob.size;
+     const info=meta[requete.url];
+     const titre=info
+      ? "Sourate "+info.numero
+      : "Ancien audio téléchargé";
+     const detail=(info && info.reciteur
+      ? info.reciteur+" · "
+      : "")+"Disponible hors ligne · "+tailleMo(blob.size);
+
+     ajouterLigneStockage(
+      listeAudios,titre,detail,"Supprimer",
+      ()=>supprimerAudioStockage(requete.url)
+     );
+    }
+   }
+  }
+
+  document.getElementById("tailleTextes").textContent=
+   "~"+tailleMo(totalTextes)+" (estimation)";
+  document.getElementById("tailleAudios").textContent=
+   tailleMo(totalAudios);
+  document.getElementById("tailleTotale").textContent=
+   "~"+tailleMo(totalTextes+totalAudios);
+
+  etat.textContent=
+   textes.length+" enregistrement(s) de texte · stockage local de cet appareil.";
+ }catch(e){
+  console.error("Gestion du stockage :",e);
+  etat.textContent="Impossible de lire le stockage : "+e.message;
+ }
+}
+
+document.getElementById("actualiserStockage")
+ .addEventListener("click",actualiserStockage);
+
+actualiserStockage();
 
 </script>
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
