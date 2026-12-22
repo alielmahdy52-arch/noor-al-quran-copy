@@ -292,6 +292,18 @@ async function chargerReciteurs(){
   bouton.disabled=true;
 
   try{
+   if(r.name==="Muhammad Al-Luhaidan"){
+    bouton.textContent="Choisir";
+    bouton.disabled=false;
+    bouton.onclick=()=>selectionner(r.name,{
+     provider:"islamic",
+     code:"ar.muhammadalluhaidan",
+     sourates:Array.from({length:114},(_,n)=>n+1)
+    });
+    nombre++;
+    return;
+   }
+
    const rec=await chercherRecitant(recherches[i]);
    if(!rec?.code)throw new Error("Récitant introuvable");
 
@@ -334,19 +346,37 @@ let repetitionVerset=null;
 let requeteHorairesVerset=0;
 
 async function selectionner(nom,lecture){
+ const islamic=lecture.provider==="islamic";
+
  choixAudio={
   nom:nom,
+  provider:islamic?"islamic":"mp3quran",
   code:lecture.code,
-  hasAyahTimings:lecture.has_ayah_timings,
-  base:lecture.audio.base,
-  fichier:lecture.audio.files.original,
-  sourates:lecture.coverage.surahs
+  hasAyahTimings:islamic?false:lecture.has_ayah_timings,
+  base:islamic
+   ?"https://api.islamic.app/v1/audio/surah/"
+   :lecture.audio.base,
+  fichier:islamic?"":lecture.audio.files.original,
+  sourates:islamic?lecture.sourates:lecture.coverage.surahs
  };
 
  document.getElementById("nomReciteur").textContent=
   "Récitant : "+nom;
 
  await preparerAudio();
+}
+
+function construireLienAudio(numero){
+ if(choixAudio.provider==="islamic"){
+  return choixAudio.base+choixAudio.code+"/"+numero;
+ }
+
+ const nomFichier=choixAudio.fichier.replace(
+  "{surah:03d}",
+  String(numero).padStart(3,"0")
+ );
+
+ return choixAudio.base+nomFichier;
 }
 
 async function preparerAudio(){
@@ -372,12 +402,7 @@ async function preparerAudio(){
   document.getElementById("etatAudio").textContent=
    "Préparation de l'audio...";
 
-  const nomFichier=choixAudio.fichier.replace(
-   "{surah:03d}",
-   String(numero).padStart(3,"0")
-  );
-
-  const lien=choixAudio.base+nomFichier;
+  const lien=construireLienAudio(numero);
 
   if(requete!==numeroRequeteAudio)return;
 
@@ -639,6 +664,12 @@ async function chargerSourate(){
 
     if(!choixAudio){
      etat.textContent="Choisis d'abord un récitant.";
+     return;
+    }
+
+    if(choixAudio.provider==="islamic"){
+     etat.textContent=
+      "La répétition individuelle des versets n'est pas disponible pour cette source. Tu peux écouter la sourate entière.";
      return;
     }
 
@@ -919,10 +950,7 @@ document.getElementById("telechargerAudio").addEventListener("click",async()=>{
  }
 
  const numero=Number(select.value);
- const nomFichier=choixAudio.fichier.replace(
-  "{surah:03d}",String(numero).padStart(3,"0")
- );
- const lien=choixAudio.base+nomFichier;
+ const lien=construireLienAudio(numero);
 
  if(!choixAudio.sourates.includes(numero)){
   etat.textContent="Audio indisponible pour cette sourate.";
